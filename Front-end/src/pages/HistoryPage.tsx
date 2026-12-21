@@ -47,18 +47,7 @@ function FilterIcon() {
 }
 
 function ListSkeleton({ rows }: { rows: number }) {
-  return (
-    <Card className="p-5" aria-hidden="true">
-      <div className="space-y-3">
-        {Array.from({ length: rows }, (_, index) => (
-          <span
-            key={index}
-            className="block h-4 w-full animate-pulse rounded bg-canvas motion-reduce:animate-none"
-          />
-        ))}
-      </div>
-    </Card>
-  )
+  return <Card className="p-5" aria-hidden="true"><div className="space-y-3">{Array.from({ length: rows }, (_, index) => <span key={index} className="block h-4 w-full animate-pulse rounded bg-canvas motion-reduce:animate-none" />)}</div></Card>
 }
 
 interface VersionProps {
@@ -138,16 +127,19 @@ function GenerationCard({
   const archiving = archivingId === id
 
   return (
-    <Card role="group" aria-label={id} className="flex flex-col gap-4 p-4">
-      <div className="px-4 py-3.5">
-        <div className="flex items-center justify-between gap-2">
-          <p className="min-w-0 text-sm leading-relaxed text-ink">
-            {truncate(post_details, 140)}
-          </p>
-          <div className="flex items-center gap-2">
+    <Card role="group" aria-label={id} className="history-card flex flex-col overflow-hidden p-0">
+      <div className="border-l-4 border-brand px-5 py-5 sm:px-6">
+        <div className="flex items-start justify-between gap-4">
+          <div className="min-w-0">
+            <p className="mb-2 text-[11px] font-bold uppercase tracking-[0.12em] text-ink-mute">Idée générée</p>
+            <p className="text-[0.95rem] font-medium leading-relaxed text-ink">
+              {truncate(post_details, 180)}
+            </p>
+          </div>
+          <div className="flex shrink-0 items-center gap-2">
             <span
               className={cn(
-                'rounded-field px-2 py-0.5 text-[11px] font-medium',
+                'rounded-full px-2.5 py-1 text-[11px] font-semibold',
                 status === 'SUCCESS'
                   ? 'bg-brand-soft text-brand-light'
                   : 'bg-canvas text-ink-soft',
@@ -167,7 +159,7 @@ function GenerationCard({
             </button>
           </div>
         </div>
-        <p className="mt-2 text-xs text-ink-mute">
+        <p className="mt-4 text-xs font-medium text-ink-mute">
           {formatDateTime(created_at)}
         </p>
       </div>
@@ -176,8 +168,8 @@ function GenerationCard({
         type="button"
         onClick={onToggle}
         className={cn(
-          buttonStyles({ variant: 'primary', size: 'sm' }),
-          'w-full text-left shadow-soft',
+          buttonStyles({ variant: 'ghost', size: 'sm' }),
+          'mx-5 mb-5 justify-between border border-line bg-canvas/55 px-4 text-left text-ink hover:border-brand/30 hover:bg-brand-soft/50 sm:mx-6',
         )}
       >
         {expanded ? 'Masquer les versions' : 'Afficher les deux versions'}
@@ -188,7 +180,7 @@ function GenerationCard({
       </button>
 
       {expanded && (
-        <div className="border-t border-line px-4 pb-4 grid gap-3 lg:grid-cols-2">
+        <div className="grid gap-3 border-t border-line bg-canvas/45 px-5 py-5 lg:grid-cols-2 sm:px-6">
           <Version
             title="LinkedIn"
             text={generation.version_linkedin}
@@ -258,7 +250,7 @@ export default function HistoryPage() {
   }
 
   return (
-    <div className="relative">
+    <div className="history-page relative">
       <PageHeader
         title="Historique"
         description={
@@ -275,9 +267,9 @@ export default function HistoryPage() {
             aria-expanded={filterOpen}
             aria-label="Filtrer les générations"
             className={cn(
-              'inline-flex items-center gap-2 rounded-field px-3 py-2 text-sm font-medium text-ink-soft',
+              'inline-flex h-10 items-center gap-2 rounded-field border border-line bg-surface px-3.5 text-sm font-semibold text-ink-soft shadow-soft transition',
               filterOpen && 'bg-brand-soft text-brand-light',
-              !filterOpen && 'hover:bg-canvas hover:text-ink',
+              !filterOpen && 'hover:border-brand/25 hover:bg-canvas hover:text-ink',
             )}
           >
             <FilterIcon />
@@ -287,7 +279,7 @@ export default function HistoryPage() {
       />
 
       {filterOpen && (
-        <div className="mt-1 w-48 bg-base-100 border border-line rounded-box shadow-lg z-50">
+        <div className="absolute right-0 top-[8.5rem] z-20 w-52 rounded-box border border-line bg-surface p-1.5 shadow-[0_16px_40px_rgb(36_28_41_/_0.14)]">
           {FILTERS.map((f) => {
             const isActive = archiveFilter === f.value
             const count =
@@ -306,7 +298,7 @@ export default function HistoryPage() {
                 }}
                 className={cn(
                   buttonStyles({ variant: 'ghost', size: 'sm' }),
-                  'w-full text-left px-4 py-2',
+                  'h-10 w-full justify-start rounded-field px-3 text-left',
                   isActive && 'bg-brand-soft text-brand-light',
                 )}
               >
@@ -316,6 +308,14 @@ export default function HistoryPage() {
             )
           })}
         </div>
+      )}
+
+      {!initialLoading && !failed && totalCount > 0 && (
+        <section aria-label="Résumé de l'historique" className="history-summary mt-2 grid gap-3 sm:grid-cols-3">
+          <div><span className="history-summary-label">Total</span><strong>{totalCount}</strong><span>générations</span></div>
+          <div><span className="history-summary-label">Actives</span><strong>{activeCount}</strong><span>à retrouver</span></div>
+          <div><span className="history-summary-label">Archivées</span><strong>{archivedCount}</strong><span>mises de côté</span></div>
+        </section>
       )}
 
       {initialLoading && (

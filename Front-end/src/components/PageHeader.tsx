@@ -18,15 +18,17 @@ export function PageHeader({
   return (
     <header className={cn('mb-9', className)}>
       <p className="section-kicker mb-3">!Pozterrr workspace</p>
-      <h1 className="font-display text-3xl font-semibold tracking-[-0.03em] text-ink sm:text-4xl">
-        {title}
-      </h1>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="font-display text-3xl font-semibold tracking-[-0.03em] text-ink sm:text-4xl">
+          {title}
+        </h1>
+        {actions && <div className="shrink-0">{actions}</div>}
+      </div>
       {description && (
         <p className="mt-2 max-w-2xl text-sm leading-relaxed text-ink-soft sm:text-base">
           {description}
         </p>
       )}
-      {actions && <div className="mt-4">{actions}</div>}
     </header>
   )
 }
