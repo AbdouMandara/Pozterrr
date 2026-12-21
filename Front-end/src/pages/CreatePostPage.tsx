@@ -12,6 +12,7 @@ import { Textarea } from '../components/ui/Textarea'
 import { buttonStyles } from '../components/ui/buttonStyles'
 import { useCopyToClipboard } from '../hooks/useCopyToClipboard'
 import { useCreateAndGenerate } from '../hooks/usePosts'
+import { generateAi } from '../services/posts.service'
 import { getErrorMessage } from '../lib/api'
 import {
   createPostSchema,
@@ -67,9 +68,10 @@ function Version({
 /**
  * Création de post — `GET /app/create`.
  *
- * « Créer puis générer » est enchaîné par `useCreateAndGenerate` : le post
- * est enregistré, puis ses deux versions reviennent. Rien n'est publié :
- * l'utilisateur copie-colle lui-même.
+ * Le post est d'abord enregistré, puis ses deux versions IA sont
+ * générées. Si la génération échoue, le post est conservé et l'utilisateur
+ * peut réessayer sans recréer le post. Rien n'est publié : l'utilisateur
+ * copie-colle lui-même.
  */
 export default function CreatePostPage() {
   const create = useCreateAndGenerate()
@@ -79,6 +81,14 @@ export default function CreatePostPage() {
     idea: string
     versions: AiVersions
   } | null>(null)
+
+  /** Post créé mais dont la génération IA a échoué, en attente de retry. */
+  const [retryTarget, setRetryTarget] = useState<{
+    id: string
+    text: string
+  } | null>(null)
+  const [regenerating, setRegenerating] = useState(false)
+  const [retryError, setRetryError] = useState<string | null>(null)
 
   const headingRef = useRef<HTMLHeadingElement>(null)
   const textRef = useRef<HTMLTextAreaElement | null>(null)
@@ -112,22 +122,55 @@ export default function CreatePostPage() {
 
   function onSubmit(values: CreatePostValues) {
     create.mutate(values.text, {
-      onSuccess: ({ result }) => {
-        setGenerated({ idea: values.text, versions: result.versions })
+      onSuccess: ({ post, result, generationError }) => {
         reset()
+
+        if (result) {
+          setGenerated({ idea: values.text, versions: result.versions })
+        } else if (generationError) {
+          // Le post existe, la génération a échoué : on propose un retry.
+          setRetryTarget({ id: post.id, text: values.text })
+          setRetryError(getErrorMessage(generationError))
+        }
       },
     })
   }
 
+  async function regenerate() {
+    if (!retryTarget) return
+    setRegenerating(true)
+    setRetryError(null)
+
+    try {
+      const result = await generateAi(retryTarget.id)
+      setGenerated({ idea: retryTarget.text, versions: result.versions })
+      setRetryTarget(null)
+    } catch (err) {
+      setRetryError(getErrorMessage(err))
+    } finally {
+      setRegenerating(false)
+    }
+  }
+
   function startOver() {
     setGenerated(null)
+    setRetryTarget(null)
+    setRetryError(null)
     reset()
     focusForm.current = true
   }
 
   const { ref: fieldRef, ...textareaProps } = register('text')
 
-  if (generated) {
+  // Résultat affiché (génération réussie ou post créé en attente de génération).
+  const resultView =
+    generated ??
+    (retryTarget && {
+      idea: retryTarget.text,
+      versions: { linkedin: '', twitter: '' },
+    })
+
+  if (resultView) {
     return (
       <div className="flex flex-col items-center min-h-[calc(100vh-4rem)] px-4 py-8">
         <PageHeader
@@ -142,52 +185,91 @@ export default function CreatePostPage() {
             tabIndex={-1}
             className="font-display text-lg font-semibold tracking-tight text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/35 text-center"
           >
-            Tes deux versions sont prêtes
+            {retryTarget ? "L'idée est enregistrée" : 'Tes deux versions sont prêtes'}
           </h2>
 
           <Card className="mt-6 p-6 text-center">
             <p className="text-xs font-medium uppercase tracking-wide text-ink-mute mb-2">
               Ton idée
             </p>
-            <p className="whitespace-pre-wrap text-sm leading-relaxed text-ink mx-auto">
-              {generated.idea}
+            <p className="mt-1.5 whitespace-pre-wrap text-sm leading-relaxed text-ink mx-auto">
+              {resultView.idea}
             </p>
           </Card>
 
-          <div className="mt-6 grid gap-6 md:grid-cols-2 justify-items-center">
-            <Version
-              title="LinkedIn"
-              mark={LinkedinMark}
-              text={generated.versions.linkedin}
-              copied={copiedId === 'linkedin'}
-              failed={failedId === 'linkedin'}
-              onCopy={() => void copy('linkedin', generated.versions.linkedin)}
-            />
-            <Version
-              title="X"
-              mark={XMark}
-              text={generated.versions.twitter}
-              copied={copiedId === 'twitter'}
-              failed={failedId === 'twitter'}
-              onCopy={() => void copy('twitter', generated.versions.twitter)}
-            />
-          </div>
+          {generated ? (
+            <>
+              <div className="mt-6 grid gap-6 md:grid-cols-2 justify-items-center">
+                <Version
+                  title="LinkedIn"
+                  mark={LinkedinMark}
+                  text={generated.versions.linkedin}
+                  copied={copiedId === 'linkedin'}
+                  failed={failedId === 'linkedin'}
+                  onCopy={() => void copy('linkedin', generated.versions.linkedin)}
+                />
+                <Version
+                  title="X"
+                  mark={XMark}
+                  text={generated.versions.twitter}
+                  copied={copiedId === 'twitter'}
+                  failed={failedId === 'twitter'}
+                  onCopy={() => void copy('twitter', generated.versions.twitter)}
+                />
+              </div>
 
-          <div className="mt-8 flex flex-col items-center gap-3">
-            <button
-              type="button"
-              onClick={startOver}
-              className={buttonStyles()}
-            >
-              Écrire une autre idée
-            </button>
-            <Link
-              to="/app/history"
-              className={buttonStyles({ variant: 'ghost' })}
-            >
-              Voir l’historique
-            </Link>
-          </div>
+              <div className="mt-8 flex flex-col items-center gap-3">
+                <button
+                  type="button"
+                  onClick={startOver}
+                  className={buttonStyles()}
+                >
+                  Écrire une autre idée
+                </button>
+                <Link
+                  to="/app/history"
+                  className={buttonStyles({ variant: 'ghost' })}
+                >
+                  Voir l’historique
+                </Link>
+              </div>
+            </>
+          ) : (
+            <>
+              {retryError && (
+                <p
+                  role="alert"
+                  className="mt-4 rounded-field bg-error/10 px-3 py-2.5 text-center text-sm text-error"
+                >
+                  {retryError}
+                </p>
+              )}
+
+              <div className="mt-6 flex flex-col items-center gap-3">
+                <Button
+                  type="button"
+                  onClick={regenerate}
+                  loading={regenerating}
+                  disabled={regenerating}
+                >
+                  {regenerating ? 'Génération…' : 'Réessayer la génération'}
+                </Button>
+                <button
+                  type="button"
+                  onClick={startOver}
+                  className={buttonStyles({ variant: 'ghost' })}
+                >
+                  Écrire une autre idée
+                </button>
+                <Link
+                  to="/app/history"
+                  className={buttonStyles({ variant: 'ghost' })}
+                >
+                  Voir l’historique
+                </Link>
+              </div>
+            </>
+          )}
         </div>
       </div>
     )
