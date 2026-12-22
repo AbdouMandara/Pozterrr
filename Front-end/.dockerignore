@@ -1,0 +1,36 @@
+
+# Dépendances
+node_modules/
+.pnp/
+.pnp.js
+
+# Build
+dist/
+build/
+
+# Git
+.git/
+.gitignore
+
+# Environnement
+.env
+.env.*
+!.env.example
+
+# Cache
+.cache/
+.vite/
+coverage/
+
+# Logs
+npm-debug.log*
+yarn-debug.log*
+pnpm-debug.log*
+
+# IDE
+.vscode/
+.idea/
+
+# Système
+.DS_Store
+Thumbs.db
