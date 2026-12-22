@@ -49,9 +49,12 @@ RUN addgroup --system django && \
     adduser --system --ingroup django django && \
     chown -R django:django /app
 
+# Script d'entrée : migrations + serveur
+COPY --chown=django:django docker-entrypoint.sh /app/docker-entrypoint.sh
+RUN chmod +x /app/docker-entrypoint.sh
+
 USER django
 
 EXPOSE 8000
 
-# Démarrage avec Gunicorn
-CMD ["gunicorn", "core.wsgi:application", "--bind", "0.0.0.0:8000", "--workers", "2", "--timeout", "60"]
+ENTRYPOINT ["/app/docker-entrypoint.sh"]
