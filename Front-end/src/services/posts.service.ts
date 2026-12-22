@@ -27,6 +27,8 @@ export async function createPost(input: CreatePostInput): Promise<Post> {
 export async function generateAi(postId: string): Promise<AiGenerationResult> {
   const { data } = await api.post<unknown>(
     `/posts/posts/${encodeURIComponent(postId)}/generate_ai/`,
+    undefined,
+    { timeout: 90_000 },
   )
   return generateAiResultSchema.parse(data)
 }
