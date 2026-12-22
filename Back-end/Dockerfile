@@ -1,43 +1,57 @@
-# --- Étape 1 : Construction ---
+
+# ==========================================
+# STAGE 1 : BUILD
+# ==========================================
 FROM python:3.12-slim AS builder
 
-# Variables d'environnement pour Python
 ENV PYTHONDONTWRITEBYTECODE=1 \
-    PYTHONUNBUFFERED=1
+    PYTHONUNBUFFERED=1 \
+    PIP_NO_CACHE_DIR=1
 
 WORKDIR /app
 
-# Installation des dépendances système nécessaires à la compilation
+# Dépendances nécessaires à la compilation
 RUN apt-get update && apt-get install -y --no-install-recommends \
     gcc \
     libpq-dev \
     && rm -rf /var/lib/apt/lists/*
 
-# Copie et installation des dépendances Python
+# Installation des dépendances Python
 COPY requirements.txt .
-RUN pip install --no-cache-dir --prefix=/install -r requirements.txt
 
-# --- Étape 2 : Exécution ---
-FROM python:3.12-slim
+RUN pip install --prefix=/install -r requirements.txt
+
+
+# ==========================================
+# STAGE 2 : PRODUCTION
+# ==========================================
+FROM python:3.12-slim AS production
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
-    PYTHONUNBUFFERED=1
+    PYTHONUNBUFFERED=1 \
+    PIP_NO_CACHE_DIR=1
 
-# Dépendances système nécessaires à l'exécution (psycopg, etc.)
+WORKDIR /app
+
+# Bibliothèques nécessaires à l'exécution PostgreSQL
 RUN apt-get update && apt-get install -y --no-install-recommends \
     libpq5 \
     && rm -rf /var/lib/apt/lists/*
 
-WORKDIR /app
-
-# Copie des dépendances installées depuis l'étape builder
+# Récupération des dépendances installées
 COPY --from=builder /install /usr/local
 
 # Copie du code source
 COPY . .
 
-# Exposition du port
+# Création d'un utilisateur non-root
+RUN addgroup --system django && \
+    adduser --system --ingroup django django && \
+    chown -R django:django /app
+
+USER django
+
 EXPOSE 8000
 
-# Commande de démarrage
-CMD ["python", "manage.py", "runserver", "0.0.0.0:8000"]
+# Démarrage avec Gunicorn
+CMD ["gunicorn", "core.wsgi:application", "--bind", "0.0.0.0:8000", "--workers", "2", "--timeout", "60"]
