@@ -1,12 +1,12 @@
 <p align="right">English | <a href="./README.fr.md">Français</a></p>
 
-# PostBridge
+# Pozterrrr
 
 **Turn one idea into two ready-to-publish posts.**
 
-PostBridge takes a raw idea or a block of text and generates two tailored versions — one for **LinkedIn**, one for **X (Twitter)**. You review them, tweak them, and copy them into your scheduler. Nothing is ever published automatically: **you stay in control.**
+Pozterrr takes a raw idea or a block of text and generates two tailored versions — one for **LinkedIn**, one for **X (Twitter)**. You review them, tweak them, and copy them into your scheduler. Nothing is ever published automatically: **you stay in control.**
 
-> Formerly known as *Pozterrr* / *PostLinkedIn*.
+> Formerly known as *Pozterrrr* / *PostLinkedIn*.
 
 ---
 
